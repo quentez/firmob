@@ -57,7 +57,7 @@ impl Plugin for CreativeXf1 {
                 "Turning the speaker’s knob updates the volume on your Mac",
                 "Volume changes without interrupting playback",
             ],
-            caution: "This version was tested in emulation, but not yet on a physical speaker.",
+            caution: "",
             connect_hint: "Connect the speakers to power and to this Mac with a USB data cable, then turn them on.",
             reboot_seconds: 60,
             // macOS only lets root detach its USB driver.
