@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["plugin-api", "registry", "core", "flash", "../plugins/creative-xf1", "../plugins/demo"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[profile.release]
+# Keep unwinding: a plugin's panic is caught and reported.
+panic = "unwind"
+strip = "debuginfo"

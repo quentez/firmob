@@ -1,0 +1,13 @@
+[package]
+name = "firmob-flash"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+demo = ["firmob-registry/demo"]
+
+[dependencies]
+firmob-plugin = { path = "../plugin-api" }
+firmob-registry = { path = "../registry" }
+libc = "0.2"

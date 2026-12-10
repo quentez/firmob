@@ -1,0 +1,88 @@
+// modules/apple/Firmob.swift's TestEngine answers these: no test reaches a real device.
+test "the list filters to connected devices"
+  clock data
+  expect text "status-good" == "Connected"
+  expect text "status-away" == "Not connected"
+  type "connected-only" "true"
+  expect tree missing "device-away"
+  expect tree has "device-good"
+  tap "connected-only-label"
+  expect tree has "device-away"
+  tap "connected-only-label"
+  expect tree missing "device-away"
+
+test "a device that is not connected cannot be updated"
+  clock data
+  tap "device-away"
+  clock settle
+  expect disabled "flash"
+  expect disabled "restore"
+  expect text "current" == "Not connected"
+
+test "cancelling the confirmation starts nothing"
+  clock data
+  tap "device-good"
+  clock settle
+  expect text "current" == "2.0"
+  expect text "kind" == "Factory"
+  tap "flash"
+  clock settle
+  tap "confirm-flash-cancel"
+  clock settle
+  clock +5000
+  clock data
+  expect text "kind" == "Factory"
+  expect tree missing "headline"
+
+test "flash, then done"
+  clock data
+  tap "device-good"
+  clock settle
+  tap "flash"
+  clock settle
+  tap "confirm-flash-ok"
+  clock data
+  expect text "headline" == "Preparing firmware…"
+  clock +2100
+  clock data
+  expect text "headline" == "Installing firmware…"
+  expect text "percent" == "42%"
+  expect disabled "update-back"
+  back
+  expect tree has "headline"
+  clock +2100
+  clock data
+  expect text "outcome-title" == "Firmware Installed"
+  tap "finish"
+  clock settle
+  clock data
+  expect text "kind" == "Better volume"
+
+test "a failure midway warns against trying again"
+  clock data
+  tap "device-bad"
+  clock settle
+  tap "flash"
+  clock settle
+  tap "confirm-flash-ok"
+  clock +3100
+  clock data
+  expect text "outcome-title" == "Update Interrupted"
+  expect text "outcome-log" == "Log: /tmp/test.log"
+
+test "declining the password changes nothing"
+  clock data
+  tap "device-bad"
+  clock settle
+  tap "restore"
+  clock settle
+  tap "confirm-restore-ok"
+  clock +2100
+  clock data
+  expect text "outcome-title" == "Update Cancelled"
+
+test "opening the update screen starts nothing"
+  at "/device/good/update"
+  clock data
+  clock +10000
+  expect text "outcome-title" == "No Update Running"

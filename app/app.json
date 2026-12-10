@@ -1,0 +1,38 @@
+{
+  "host": {
+    "macos": {
+      "minimumOS": "14.0",
+      "window": {
+        "width": 720,
+        "height": 640,
+        "minWidth": 560,
+        "minHeight": 520
+      },
+      "resources": [
+        {
+          "from": "flash-bin",
+          "to": "Helpers/firmob"
+        }
+      ]
+    }
+  },
+  "deploy": {
+    "store": {
+      "macos": "0"
+    }
+  },
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Firmob",
+  "short_name": "Firmob",
+  "id": "com.quentez.firmob",
+  "start_url": "/",
+  "display": "standalone",
+  "app": {
+    "id": "com.quentez.firmob",
+    "name": "Firmob"
+  },
+  "before_build": [
+    "bun",
+    "../tools/sync-plugins.mjs"
+  ]
+}

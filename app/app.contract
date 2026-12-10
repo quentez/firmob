@@ -1,0 +1,290 @@
+// Firmob: the three screens. They know no device: everything shown comes from the engine.
+use EmptyState, DoneMark from "exact:content"
+
+routes nav
+  devices "/"
+    device "/device/:id"
+      update "/device/:id/update"
+
+shape Device
+  id: string
+  plugin: string
+  name: string
+  vendor: string
+  model: string
+  image: string
+  customName: string
+  offered: string
+  improvements: string[]
+  caution: string
+  hint: string
+  connected: bool
+  serial: string
+  version: string
+  custom: bool
+  error: string
+
+shape Job
+  deviceId: string
+  action: string
+  // idle, preparing, authorizing, writing, restarting, done, failed or cancelled
+  phase: string
+  progress: number
+  status: string
+  message: string
+  touched: bool
+  log: string
+
+shape State
+  ready: bool
+  devices: Device[]
+  job: Job
+
+shape Reply
+  ok: bool
+
+fn isRunning(phase: string): bool = phase == "preparing" or phase == "authorizing" or phase == "writing" or phase == "restarting"
+fn stage(phase: string): number = phase == "preparing" ? 0 : phase == "authorizing" ? 1 : phase == "writing" ? 2 : phase == "restarting" ? 3 : 4
+fn installed(d: Device): string = not d.connected ? "Not connected" : d.version == "" ? "Unknown version" : d.version
+fn kind(d: Device): string = not d.connected or d.error != "" ? "" : d.custom ? d.customName : "Factory"
+fn blocked(d: Device): string = not d.connected ? d.hint : d.error != "" ? d.error : d.serial == "" ? "This device has no serial number, so it can’t be updated safely." : ""
+
+component App
+  state connectedOnly = false
+  // What the confirmation asks about, as it was when it opened.
+  state aimed = ""
+  state aimedPlugin = ""
+  state aimedName = ""
+  state aimedSerial = ""
+  state aimedCaution = ""
+  resource engine = engine() as shape State else empty()
+  mutation started as shape Reply refreshes engine
+  mutation dismissed as shape Reply refreshes engine
+  derive job = engine.job
+  derive running = isRunning(engine.job.phase)
+  derive shown = engine.devices.filter(d => d.connected or not connectedOnly)
+  // The update screen's bar has no Back while an update runs.
+  derive held = running and top(nav).name == "update"
+
+  action setConnectedOnly(on: bool)
+    connectedOnly = on
+  action toggleConnectedOnly
+    connectedOnly = not connectedOnly
+  action follow(url: string)
+    nav = go(nav, url)
+  action back
+    if not held
+      nav = back(nav)
+  action aim(d: Device)
+    aimed = d.id
+    aimedPlugin = d.plugin
+    aimedName = d.name
+    aimedSerial = d.serial
+    aimedCaution = d.caution
+  action askFlash(d: Device)
+    aim(d)
+    showModal("confirm-flash")
+  action askRestore(d: Device)
+    aim(d)
+    showModal("confirm-restore")
+  // The only place an update starts: the confirmation's button.
+  action begin(what: string)
+    if not running
+      send started = start(aimed, aimedPlugin, what, aimedSerial)
+      nav = push(nav, path("update", aimed))
+  action finish
+    send dismissed = dismiss()
+    nav = back(nav)
+
+  view
+    main testId="root" navigationKey=`${top(nav).id}` navigationBack=(top(nav).name == "update" ? "update-back" : "back") navigate=follow width="100%" height="100%"
+      for e in stack(nav) key=e.id
+        if e.name == "devices"
+          column navigationKey=`${e.id}` navigationScroll="devices" position="absolute" inset=0
+            header display="flex" align-items="center" padding="8px 20px"
+              text "Firmob" role="heading" aria-level=1 flex=1
+            scroll id="devices" flex=1 min-height=0
+              column padding="20px 24px 24px" gap=16 max-width="47.5rem" margin-left="auto" margin-right="auto" width="100%" box-sizing="border-box"
+                row align-items="center" gap=12
+                  text "Choose a device to update" color="-exact-secondary-label" flex=1 min-width=0
+                  row align-items="center"
+                    input type="checkbox" checked=connectedOnly change=setConnectedOnly aria-label="Connected only" testId="connected-only"
+                    // The checkbox's label: a click on it, or on the gap before it, toggles.
+                    text "Connected only" press=toggleConnectedOnly padding="4px 0 4px 6px" cursor="default" aria-hidden=true testId="connected-only-label"
+                if failed(engine)
+                  EmptyState(symbol="symbol:alert", title="Something Went Wrong", message="Firmob couldn’t start. Quit and open it again.")
+                else if engine.ready and shown.length == 0
+                  EmptyState(symbol="symbol:sf/cable.connector", title="No Devices Connected", message="Connect a supported device by USB and turn it on.")
+                for d in shown key=d.id
+                  link href=path("device", d.id) class=Card testId=`device-${d.id}`
+                    box class=Photo width=168 height=136
+                      image d.image width="100%" height="100%" object-fit="contain" aria-hidden=true
+                    column flex=1 min-width=0 gap=4
+                      text d.name font="-exact-title2" font-weight=600
+                      text `${d.vendor} ${d.model}` color="-exact-secondary-label"
+                      row align-items="center" gap=7 margin-top=10
+                        box width=9 height=9 border-radius=5 background-color=(d.connected ? "-exact-system-green" : "-exact-tertiary-label") flex-shrink=0
+                        text (d.connected ? "Connected" : "Not connected") testId=`status-${d.id}`
+                      if d.connected
+                        text (d.error != "" ? "Needs attention" : kind(d) == "" ? installed(d) : `Firmware ${installed(d)} · ${kind(d)}`) color="-exact-secondary-label" font="-exact-subheadline"
+                    image "symbol:forward-chevron" color="-exact-tertiary-label" aria-hidden=true
+        if e.name == "device"
+          column navigationKey=`${e.id}` navigationScroll=`device-${e.id}` position="absolute" inset=0
+            header display="flex" align-items="center" padding="8px 20px"
+              button id="back" press=back aria-label="Back" testId="back"
+                image "symbol:back"
+              text (match first(engine.devices.filter(d => d.id == e.params.id)) { case some(d) => d.name, case none => "Device" }) role="heading" aria-level=2
+            scroll id=`device-${e.id}` flex=1 min-height=0
+              for d in engine.devices.filter(d => d.id == e.params.id) key=d.id
+                DeviceDetail(d=d, running=running, flash=askFlash(d), restore=askRestore(d))
+        if e.name == "update"
+          column navigationKey=`${e.id}` position="absolute" inset=0
+            header display="flex" align-items="center" padding="8px 20px"
+              button id="update-back" press=back disabled=held aria-label="Back" testId="update-back"
+                image "symbol:back"
+              text (job.action == "restore" ? "Factory Firmware" : "Firmware Update") role="heading" aria-level=2
+            UpdateProgress(job=job, name=(match first(engine.devices.filter(d => d.id == e.params.id)) { case some(d) => d.name, case none => "device" }), finish=finish)
+      dialog id="confirm-flash" role="alertdialog" aria-label=`Flash ${aimedName}?`
+        text `This installs unofficial firmware on the device with serial number ${aimedSerial}. A failed update can permanently disable it. Stop playback, and keep its power and USB connected until the update ends.${aimedCaution == "" ? "" : ` ${aimedCaution}`}` testId="confirm-flash-text"
+        button press=begin("flash") commandfor="confirm-flash" command="close" testId="confirm-flash-ok"
+          text "Flash"
+        button commandfor="confirm-flash" command="close" testId="confirm-flash-cancel"
+          text "Cancel"
+      dialog id="confirm-restore" role="alertdialog" aria-label=`Revert ${aimedName} to Factory Firmware?`
+        text `This installs the manufacturer’s latest firmware on the device with serial number ${aimedSerial}. A failed update can permanently disable it. Stop playback, and keep its power and USB connected until the update ends.` testId="confirm-restore-text"
+        button press=begin("restore") commandfor="confirm-restore" command="close" testId="confirm-restore-ok"
+          text "Revert"
+        button commandfor="confirm-restore" command="close" testId="confirm-restore-cancel"
+          text "Cancel"
+
+component DeviceDetail
+  props
+    d: Device
+    running: bool
+    flash: action
+    restore: action
+  derive reason = running ? "An update is already running." : blocked(d)
+  view
+    column padding="20px 24px 24px" gap=20 max-width="40rem" margin-left="auto" margin-right="auto" width="100%" box-sizing="border-box"
+      row gap=24 align-items="center"
+        box class=Photo width=240 height=196
+          image d.image width="100%" height="100%" object-fit="contain" aria-label=d.name
+        column flex=1 min-width=0 gap=16
+          column gap=3
+            text "Current firmware" color="-exact-secondary-label" font="-exact-subheadline"
+            text installed(d) font="-exact-title2" font-weight=600 testId="current"
+            if kind(d) != ""
+              text kind(d) color="-exact-secondary-label" testId="kind"
+          column gap=3
+            text "Custom firmware" color="-exact-secondary-label" font="-exact-subheadline"
+            text d.offered font="-exact-title2" font-weight=600 testId="offered"
+            text d.customName color="-exact-secondary-label"
+      column class=Panel gap=12
+        text "What it improves" role="heading" aria-level=3
+        for line in d.improvements key=line
+          row gap=10 align-items="flex-start"
+            image "symbol:select-fill" color="-exact-system-green" aria-hidden=true flex-shrink=0
+            text line flex=1 min-width=0
+      if d.caution != ""
+        row gap=10 align-items="flex-start"
+          image "symbol:alert" color="-exact-system-orange" aria-hidden=true flex-shrink=0
+          text d.caution color="-exact-secondary-label" flex=1 min-width=0 testId="caution"
+      column gap=10
+        row gap=12 align-items="center"
+          button press=flash buttonStyle="filled" disabled=(reason != "") testId="flash"
+            text (d.custom ? "Flash Again" : "Flash Custom Firmware")
+          button press=restore disabled=(reason != "") testId="restore"
+            text "Revert to Factory"
+        if reason != ""
+          text reason color="-exact-secondary-label" font="-exact-subheadline" testId="reason"
+
+component UpdateProgress
+  props
+    job: Job
+    name: string
+    finish: action
+  derive headline = job.phase == "preparing" ? "Preparing firmware…" : job.phase == "authorizing" ? "Waiting for your password…" : job.phase == "writing" ? "Installing firmware…" : "Restarting and checking…"
+  view
+    column flex=1 min-height=0 align-items="center" justify-content="center" padding=32 gap=24 text-align="center"
+      if isRunning(job.phase)
+        column gap=10 width="100%" max-width="26.25rem" align-items="stretch"
+          text headline font="-exact-title2" font-weight=600 testId="headline"
+          if job.phase == "writing"
+            progress value=job.progress max=1 aria-label="Firmware installed" testId="bar"
+            text `${round(job.progress * 100)}%` color="-exact-secondary-label" font-variant-numeric="tabular-nums" testId="percent"
+          else
+            row justify-content="center"
+              progress aria-label="Working" testId="busy"
+            text (job.phase == "authorizing" ? "macOS asks for it in a separate window." : job.phase == "restarting" ? `Waiting for your ${name} to come back.` : job.status) color="-exact-secondary-label" testId="status"
+        column gap=10 align-items="flex-start"
+          Step(label="Prepare", index=0, at=stage(job.phase))
+          Step(label="Authorize", index=1, at=stage(job.phase))
+          Step(label="Install", index=2, at=stage(job.phase))
+          Step(label="Restart and verify", index=3, at=stage(job.phase))
+        row gap=8 align-items="center"
+          image "symbol:alert" color="-exact-system-orange" aria-hidden=true
+          text "Keep the power and USB connected." color="-exact-secondary-label"
+      else if job.phase == "done"
+        Outcome(symbol="symbol:select-fill", tint="-exact-system-green", title=(job.action == "restore" ? "Factory Firmware Restored" : "Firmware Installed"), message=`Your ${name} restarted and confirmed its new firmware.`, log="", button="Done", finish=finish)
+      else if job.phase == "cancelled"
+        Outcome(symbol="symbol:sf/xmark.circle", tint="-exact-secondary-label", title="Update Cancelled", message=`Nothing was changed on your ${name}.`, log="", button="Back", finish=finish)
+      else if job.phase == "failed" and job.touched
+        Outcome(symbol="symbol:sf/exclamationmark.triangle.fill", tint="-exact-system-red", title="Update Interrupted", message=`${job.message} Some firmware was already sent, so don’t start again right away. Keep your ${name} connected and check whether it still works.`, log=job.log, button="Back", finish=finish)
+      else if job.phase == "failed"
+        Outcome(symbol="symbol:alert", tint="-exact-system-orange", title="Update Didn’t Start", message=`${job.message} Nothing was changed on your ${name}, so it’s safe to try again.`, log="", button="Back", finish=finish)
+      else
+        Outcome(symbol="symbol:info", tint="-exact-secondary-label", title="No Update Running", message="Go back to choose a device.", log="", button="Back", finish=finish)
+
+component Step
+  props
+    label: string
+    index: number
+    at: number
+  view
+    row gap=9 align-items="center"
+      image (at > index ? "symbol:select-fill" : at == index ? "symbol:sf/circle.dotted" : "symbol:sf/circle") color=(at > index ? "-exact-system-green" : at == index ? "-exact-system-blue" : "-exact-tertiary-label") aria-hidden=true
+      text label color=(at >= index ? "-exact-label" : "-exact-tertiary-label") font-weight=(at == index ? 600 : 400)
+
+component Outcome
+  props
+    symbol: string
+    tint: string
+    title: string
+    message: string
+    log: string
+    button: string
+    finish: action
+  view
+    column align-items="center" gap=12 max-width="28.75rem" testId="outcome"
+      image symbol color=tint font-size=64 aria-hidden=true
+      text title role="heading" aria-level=2 font="-exact-title1" font-weight=600 testId="outcome-title"
+      text message color="-exact-secondary-label" testId="outcome-message"
+      if log != ""
+        text `Log: ${log}` color="-exact-secondary-label" font="-exact-footnote" user-select="text" overflow-wrap="anywhere" testId="outcome-log"
+      button press=finish buttonStyle="filled" margin-top=8 testId="finish"
+        text button
+
+style Card
+  display="flex"
+  align-items="center"
+  gap=20
+  padding=14
+  border-radius=16
+  background-color="-exact-secondary-background"
+  color="-exact-label"
+  text-decoration="none"
+
+// Product photos have a white background, so they stay on white in dark mode too.
+style Photo
+  // exact-accept lower-colour-one-scheme
+  background-color="#ffffff"
+  border-radius=12
+  overflow="hidden"
+  padding=8
+  box-sizing="border-box"
+  flex-shrink=0
+
+style Panel
+  padding=18
+  border-radius=16
+  background-color="-exact-secondary-background"

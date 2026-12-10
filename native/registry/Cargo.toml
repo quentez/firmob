@@ -1,0 +1,15 @@
+[package]
+name = "firmob-registry"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+# A pretend device, for tests and trying the app. Never in a release.
+demo = ["dep:firmob-demo"]
+
+[dependencies]
+firmob-plugin = { path = "../plugin-api" }
+firmob-demo = { path = "../../plugins/demo", optional = true }
+# One line per device:
+firmob-creative-xf1 = { path = "../../plugins/creative-xf1" }

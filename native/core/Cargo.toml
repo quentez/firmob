@@ -1,0 +1,17 @@
+[package]
+name = "firmob-core"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+demo = ["firmob-registry/demo"]
+
+[dependencies]
+firmob-plugin = { path = "../plugin-api" }
+firmob-registry = { path = "../registry" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
