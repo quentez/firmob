@@ -97,7 +97,7 @@ component App
     nav = back(nav)
 
   view
-    main testId="root" navigationKey=`${top(nav).id}` navigationBack=(top(nav).name == "update" ? "update-back" : "back") navigate=follow width="100%" height="100%"
+    main testId="root" navigationKey=`${top(nav).id}` navigationBack=(top(nav).name == "update" ? "update-back" : "back") navigate=follow width="100%" height="100%" user-select="none"
       for e in stack(nav) key=e.id
         if e.name == "devices"
           column navigationKey=`${e.id}` navigationScroll="devices" position="absolute" inset=0
@@ -172,19 +172,20 @@ component DeviceDetail
         column flex=1 min-width=0 gap=16
           column gap=3
             text "Current firmware" color="-exact-secondary-label" font="-exact-subheadline"
-            text installed(d) font="-exact-title2" font-weight=600 testId="current"
+            text installed(d) font="-exact-title2" font-weight=600 user-select="text" testId="current"
             if kind(d) != ""
               text kind(d) color="-exact-secondary-label" testId="kind"
           column gap=3
             text "Custom firmware" color="-exact-secondary-label" font="-exact-subheadline"
-            text d.offered font="-exact-title2" font-weight=600 testId="offered"
+            text d.offered font="-exact-title2" font-weight=600 user-select="text" testId="offered"
             text d.customName color="-exact-secondary-label"
       column class=Panel gap=12
         text "What it improves" role="heading" aria-level=3
-        for line in d.improvements key=line
-          row gap=10 align-items="flex-start"
-            image "symbol:select-fill" color="-exact-system-green" aria-hidden=true flex-shrink=0
-            text line flex=1 min-width=0
+        column gap=12 user-select="text"
+          for line in d.improvements key=line
+            row gap=10 align-items="flex-start"
+              image "symbol:select-fill" color="-exact-system-green" aria-hidden=true flex-shrink=0
+              text line flex=1 min-width=0
       if d.caution != ""
         row gap=10 align-items="flex-start"
           image "symbol:alert" color="-exact-system-orange" aria-hidden=true flex-shrink=0
@@ -258,7 +259,7 @@ component Outcome
     column align-items="center" gap=12 max-width="28.75rem" testId="outcome"
       image symbol color=tint font-size=64 aria-hidden=true
       text title role="heading" aria-level=2 font="-exact-title1" font-weight=600 testId="outcome-title"
-      text message color="-exact-secondary-label" testId="outcome-message"
+      text message color="-exact-secondary-label" user-select="text" testId="outcome-message"
       if log != ""
         text `Log: ${log}` color="-exact-secondary-label" font="-exact-footnote" user-select="text" overflow-wrap="anywhere" testId="outcome-log"
       button press=finish buttonStyle="filled" margin-top=8 testId="finish"

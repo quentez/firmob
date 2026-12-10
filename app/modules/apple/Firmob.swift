@@ -1,6 +1,6 @@
 // Connects the screens to the Rust engine (native/core). Under the test driver, TestEngine
 // answers instead, so no test ever touches a real device.
-import Foundation
+import AppKit
 
 @_silgen_name("firmob_open") private func firmob_open(_ changed: @convention(c) () -> Void)
 @_silgen_name("firmob_state") private func firmob_state() -> UnsafeMutablePointer<CChar>
@@ -19,6 +19,25 @@ final class Firmob: ExactModule {
         } else {
             Self.current = self
             firmob_open { DispatchQueue.main.async { Firmob.current?.context.changed("state") } }
+        }
+    }
+
+    /// One size, whatever size an earlier version saved. app.json has the same size, so it opens that way.
+    private static let size = NSSize(width: 560, height: 520)
+
+    override func window(_ handle: ExactWindow) {
+        guard let window = handle.window else { return }
+        window.styleMask.remove(.resizable)
+        window.collectionBehavior.insert(.fullScreenNone)
+        guard test == nil else { return } // The test driver sizes its own window.
+        DispatchQueue.main.async { // Not while Exact is laying it out.
+            let content = window.contentLayoutRect.size
+            guard content != Self.size else { return }
+            var frame = window.frame
+            frame.origin.y -= Self.size.height - content.height // Its top stays put.
+            frame.size.width += Self.size.width - content.width
+            frame.size.height += Self.size.height - content.height
+            window.setFrame(frame, display: true)
         }
     }
 
