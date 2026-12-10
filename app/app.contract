@@ -117,8 +117,11 @@ component App
                   EmptyState(symbol="symbol:sf/cable.connector", title="No Devices Connected", message="Connect a supported device by USB and turn it on.")
                 for d in shown key=d.id
                   link href=path("device", d.id) class=Card testId=`device-${d.id}`
-                    box class=Photo width=168 height=136
-                      image d.image width="100%" height="100%" object-fit="contain" aria-hidden=true
+                    box width=168 height=136 flex-shrink=0
+                      // Only on the page in front, so that it flies from one to the other.
+                      if top(nav).id == e.id
+                        box class=Photo sharedElement=`photo-${d.id}` testId=`photo-${d.id}`
+                          image d.image width="100%" height="100%" object-fit="contain" aria-hidden=true
                     column flex=1 min-width=0 gap=4
                       text d.name font="-exact-title2" font-weight=600
                       text `${d.vendor} ${d.model}` color="-exact-secondary-label"
@@ -129,14 +132,14 @@ component App
                         text (d.error != "" ? "Needs attention" : kind(d) == "" ? installed(d) : `Firmware ${installed(d)} · ${kind(d)}`) color="-exact-secondary-label" font="-exact-subheadline"
                     image "symbol:forward-chevron" color="-exact-tertiary-label" aria-hidden=true
         if e.name == "device"
-          column navigationKey=`${e.id}` navigationScroll=`device-${e.id}` position="absolute" inset=0
+          column navigationKey=`${e.id}` class=Cuts navigationScroll=`device-${e.id}` position="absolute" inset=0 background-color="-exact-background"
             header display="flex" align-items="center" padding="8px 20px"
               button id="back" press=back aria-label="Back" testId="back"
                 image "symbol:back"
               text (match first(engine.devices.filter(d => d.id == e.params.id)) { case some(d) => d.name, case none => "Device" }) role="heading" aria-level=2
             scroll id=`device-${e.id}` flex=1 min-height=0
               for d in engine.devices.filter(d => d.id == e.params.id) key=d.id
-                DeviceDetail(d=d, running=running, flash=askFlash(d), restore=askRestore(d))
+                DeviceDetail(d=d, front=(top(nav).id == e.id), running=running, flash=askFlash(d), restore=askRestore(d))
         if e.name == "update"
           column navigationKey=`${e.id}` position="absolute" inset=0
             header display="flex" align-items="center" padding="8px 20px"
@@ -160,6 +163,7 @@ component App
 component DeviceDetail
   props
     d: Device
+    front: bool
     running: bool
     flash: action
     restore: action
@@ -167,9 +171,11 @@ component DeviceDetail
   view
     column padding="20px 24px 24px" gap=20 max-width="40rem" margin-left="auto" margin-right="auto" width="100%" box-sizing="border-box"
       row gap=24 align-items="center"
-        box class=Photo width=240 height=196
-          image d.image width="100%" height="100%" object-fit="contain" aria-label=d.name
-        column flex=1 min-width=0 gap=16
+        box width=240 height=196 flex-shrink=0
+          if front
+            box class=Photo sharedElement=`photo-${d.id}` testId="photo"
+              image d.image width="100%" height="100%" object-fit="contain" aria-label=d.name
+        column flex=1 min-width=0 gap=16 animation="fade-in 220ms ease-out both"
           column gap=3
             text "Current firmware" color="-exact-secondary-label" font="-exact-subheadline"
             text installed(d) font="-exact-title2" font-weight=600 user-select="text" testId="current"
@@ -179,7 +185,7 @@ component DeviceDetail
             text "Custom firmware" color="-exact-secondary-label" font="-exact-subheadline"
             text d.offered font="-exact-title2" font-weight=600 user-select="text" testId="offered"
             text d.customName color="-exact-secondary-label"
-      column class=Panel gap=12
+      column class=Panel gap=12 animation="fade-in 220ms ease-out both"
         text "What it improves" role="heading" aria-level=3
         column gap=12 user-select="text"
           for line in d.improvements key=line
@@ -190,7 +196,7 @@ component DeviceDetail
         row gap=10 align-items="flex-start"
           image "symbol:alert" color="-exact-system-orange" aria-hidden=true flex-shrink=0
           text d.caution color="-exact-secondary-label" flex=1 min-width=0 testId="caution"
-      column gap=10
+      column gap=10 animation="fade-in 220ms ease-out both"
         row gap=12 align-items="center"
           button press=flash buttonStyle="filled" disabled=(reason != "") testId="flash"
             text (d.custom ? "Flash Again" : "Flash Custom Firmware")
@@ -283,9 +289,21 @@ style Photo
   overflow="hidden"
   padding=8
   box-sizing="border-box"
-  flex-shrink=0
+  width="100%"
+  height="100%"
+  -exact-layout-transition="320ms ease"
+
+// The page swaps at once, under the flying photo.
+style Cuts
+  ::view-transition-new
+    animation="none"
+  ::view-transition-old
+    animation="none"
 
 style Panel
   padding=18
   border-radius=16
   background-color="-exact-secondary-background"
+
+keyframes fade-in
+  from opacity=0
