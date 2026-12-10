@@ -1,0 +1,9 @@
+[package]
+name = "firmob-demo"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+workspace = "../../native"
+
+[dependencies]
+firmob-plugin = { path = "../../native/plugin-api" }
