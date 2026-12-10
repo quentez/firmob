@@ -104,7 +104,7 @@ component App
             header display="flex" align-items="center" padding="8px 20px"
               text "Firmob" role="heading" aria-level=1 flex=1
             scroll id="devices" flex=1 min-height=0
-              column padding="20px 24px 24px" gap=16 max-width="47.5rem" margin-left="auto" margin-right="auto" width="100%" box-sizing="border-box"
+              column padding="20px 24px 24px" gap=16 max-width="47.5rem" margin-left="auto" margin-right="auto" width="100%" box-sizing="border-box" animation=(top(nav).id == e.id ? "fade-in 220ms ease-out both" : "none")
                 row align-items="center" gap=12
                   text "Choose a device to update" color="-exact-secondary-label" flex=1 min-width=0
                   row align-items="center"
