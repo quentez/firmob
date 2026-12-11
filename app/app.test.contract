@@ -86,3 +86,22 @@ test "opening the update screen starts nothing"
   clock data
   clock +10000
   expect text "outcome-title" == "No Update Running"
+
+test "the bar offers an update of the app, and recovers when it fails"
+  clock data
+  expect text "update-text" == "Firmob 9.9 is available"
+  tap "update-app"
+  clock +1100
+  clock data
+  expect text "update-text" == "Downloading Firmob 9.9…"
+  expect tree missing "update-app"
+  clock +1100
+  clock data
+  expect text "update-error" == "The network connection was lost."
+  tap "update-app"
+  clock +2100
+  clock data
+  expect text "update-text" == "Installing. Firmob will restart in a moment."
+  tap "device-good"
+  clock +1000
+  expect disabled "flash"

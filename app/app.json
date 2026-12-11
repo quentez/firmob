@@ -13,7 +13,21 @@
           "from": "flash-bin",
           "to": "Helpers/firmob"
         }
-      ]
+      ],
+      "swiftPackages": [
+        {
+          "url": "https://github.com/sparkle-project/Sparkle",
+          "exactVersion": "2.10.1",
+          "products": [
+            "Sparkle"
+          ]
+        }
+      ],
+      "infoPlist": {
+        "SUFeedURL": "https://github.com/quentez/firmob/releases/latest/download/appcast.xml",
+        "SUPublicEDKey": "wA635rZx9N2XD0S9Zs0dTKaV5FNdmvOooBODHS6IkcI=",
+        "SUEnableAutomaticChecks": true
+      }
     }
   },
   "deploy": {
