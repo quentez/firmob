@@ -25,9 +25,24 @@ cd app && bun exact.mjs mac --run
 
 ## Release
 
-`tools/release.sh 0.2.0` builds a release in `dist/release/0.2.0`; add `--publish` to put it on
-GitHub Releases. Each launch, the app reads `appcast.xml` from the latest release and offers it if it's newer
-([Sparkle](https://sparkle-project.org), with `app/modules/apple/Updates.swift` as its interface).
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
 
-Updates are signed with `.secrets/sparkle-private-key`, which isn't in Git. Back it up: without it,
-installed copies can't be updated.
+GitHub then builds it, signs it, has Apple notarize it, and publishes it on
+[Releases](https://github.com/quentez/firmob/releases). On each launch, the app reads `appcast.xml`
+from the latest release and offers it if it's newer
+([Sparkle](https://sparkle-project.org), with `app/modules/apple/Updates.swift` as its interface).
+`tools/release.sh 0.2.0` builds one here, without notarization.
+
+That needs these [repository secrets](https://docs.github.com/actions/security-guides/using-secrets-in-github-actions):
+
+| Secret | What it is |
+| --- | --- |
+| `DEVELOPER_ID_CERTIFICATE` | A "Developer ID Application" certificate and its private key, exported from Keychain Access as a `.p12`, in base64 |
+| `DEVELOPER_ID_PASSWORD` | That `.p12`'s password |
+| `NOTARY_KEY` | An App Store Connect team API key (Developer role): the `.p8` file's contents |
+| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | That key's IDs |
+| `SPARKLE_PRIVATE_KEY` | The contents of `.secrets/sparkle-private-key`, which signs updates |
+
+`.secrets/` isn't in Git. Back up the Sparkle key: without it, installed copies can't be updated.

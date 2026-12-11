@@ -1,0 +1,19 @@
+name: Setup
+description: Exact, and the tools that build with it
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: expo/exact
+        ref: a9cc4c5752bc4980d053381d89510c3e02434556 # README.md names it too.
+        path: .toolchain/exact
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.2
+    - shell: bash
+      working-directory: .toolchain/exact
+      run: |
+        rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+        bun install --frozen-lockfile
+        cargo run --manifest-path vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml -- --target aarch64-apple-darwin
