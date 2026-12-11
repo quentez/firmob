@@ -10,6 +10,7 @@ const sources: Sources = {
   },
   start: ([deviceId, plugin, action, serial], _store, _storage, native) =>
     native!.call({ cmd: 'start', deviceId, plugin, action, serial }) as never,
+  install: (_args, _store, _storage, native) => native!.call({ cmd: 'install' }) as never,
   dismiss: (_args, _store, _storage, native) => native!.call({ cmd: 'dismiss' }) as never,
 };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);

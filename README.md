@@ -22,3 +22,12 @@ cd app && bun exact.mjs mac --run
 
 `tools/build-native.sh --demo` adds a pretend device, to try the app without hardware.
 `tools/test.sh` runs every test.
+
+## Release
+
+`tools/release.sh 0.2.0` builds a release in `dist/release/0.2.0`; add `--publish` to put it on
+GitHub Releases. Each launch, the app reads `appcast.xml` from the latest release and offers it if it's newer
+([Sparkle](https://sparkle-project.org), with `app/modules/apple/Updates.swift` as its interface).
+
+Updates are signed with `.secrets/sparkle-private-key`, which isn't in Git. Back it up: without it,
+installed copies can't be updated.

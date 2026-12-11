@@ -11,6 +11,7 @@ import AppKit
 final class Firmob: ExactModule {
     private nonisolated(unsafe) static weak var current: Firmob?
     private var test: TestEngine?
+    private var updates: Updates?
 
     required init(context: ExactModuleContext) {
         super.init(context: context)
@@ -18,7 +19,17 @@ final class Firmob: ExactModule {
             test = TestEngine(context)
         } else {
             Self.current = self
-            firmob_open { DispatchQueue.main.async { Firmob.current?.context.changed("state") } }
+            firmob_open {
+                DispatchQueue.main.async {
+                    Firmob.current?.context.changed("state")
+                    MainActor.assumeIsolated { Firmob.current?.updates?.restartIfReady() }
+                }
+            }
+            MainActor.assumeIsolated {
+                let updates = Updates(changed: { Firmob.current?.context.changed("state") }, busy: { Firmob.busy })
+                self.updates = updates
+                DispatchQueue.main.async { updates.start() }
+            }
         }
     }
 
@@ -41,19 +52,34 @@ final class Firmob: ExactModule {
         }
     }
 
+    private static var engineState: [String: Any] {
+        let raw = firmob_state()
+        defer { firmob_free(raw) }
+        let json = try? JSONSerialization.jsonObject(with: Data(bytes: raw, count: strlen(raw)))
+        return json as? [String: Any] ?? [:]
+    }
+    private static var busy: Bool {
+        let phase = (engineState["job"] as? [String: Any])?["phase"] as? String ?? ""
+        return ["preparing", "authorizing", "writing", "restarting"].contains(phase)
+    }
+
     override func call(_ request: [String: Any]) throws -> [String: Any] {
         let text = { (key: String) in request[key] as? String ?? "" }
         switch text("cmd") {
         case "state":
             if let test { return test.state }
-            let raw = firmob_state()
-            defer { firmob_free(raw) }
-            let json = try JSONSerialization.jsonObject(with: Data(bytes: raw, count: strlen(raw)))
-            return json as? [String: Any] ?? [:]
+            var state = Self.engineState
+            state["update"] = MainActor.assumeIsolated { updates?.state }
+            return state
         case "start":
+            // Firmob is about to restart into its own update.
+            if MainActor.assumeIsolated({ updates?.phase == "installing" }) { return ["ok": false] }
             let ok = test?.start(text("deviceId"), text("action"))
                 ?? firmob_start(text("deviceId"), text("plugin"), text("action"), text("serial"))
             return ["ok": ok]
+        case "install":
+            if let test { test.install() } else { MainActor.assumeIsolated { updates?.install() } }
+            return ["ok": true]
         case "dismiss":
             if let test { test.dismiss() } else { firmob_dismiss() }
             return ["ok": true]
@@ -81,7 +107,7 @@ private final class TestEngine {
          "serial": connected ? "SN-\(id)" : "", "version": connected ? "2.0" : "", "custom": custom, "error": ""]
     }
     var state: [String: Any] {
-        ["ready": true, "job": job, "devices": [device("good", "Good Speaker", connected: true, custom: custom),
+        ["ready": true, "job": job, "update": update, "devices": [device("good", "Good Speaker", connected: true, custom: custom),
                                                  device("bad", "Bad Speaker", connected: true), device("away", "Away Speaker", connected: false)]]
     }
     private func set(_ changes: [String: Any]) {
@@ -108,4 +134,20 @@ private final class TestEngine {
         return true
     }
     func dismiss() { set(Self.idle) }
+
+    /// An update of the app, offered from the start: installing it fails once, then works.
+    private var update: [String: Any] = ["phase": "available", "version": "9.9", "progress": 0.0, "message": ""]
+    private var failed = false
+    private func set(update changes: [String: Any]) {
+        update.merge(changes) { $1 }
+        context.changed("state")
+    }
+    func install() {
+        set(update: ["phase": "downloading", "progress": 0.0])
+        context.after(1000) { self.set(update: ["progress": 0.5]) }
+        context.after(2000) { [self] in
+            set(update: failed ? ["phase": "installing"] : ["phase": "failed", "message": "The network connection was lost."])
+            failed = true
+        }
+    }
 }

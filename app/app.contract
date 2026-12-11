@@ -35,8 +35,17 @@ shape Job
   touched: bool
   log: string
 
+// An update of Firmob itself.
+shape AppUpdate
+  // "" (none), available, downloading, installing or failed
+  phase: string
+  version: string
+  progress: number
+  message: string
+
 shape State
   ready: bool
+  update: AppUpdate
   devices: Device[]
   job: Job
 
@@ -60,8 +69,11 @@ component App
   resource engine = engine() as shape State else empty()
   mutation started as shape Reply refreshes engine
   mutation dismissed as shape Reply refreshes engine
+  mutation installing as shape Reply refreshes engine
   derive job = engine.job
+  // Nothing can start while Firmob installs its own update, which restarts it.
   derive running = isRunning(engine.job.phase)
+  derive restarting = engine.update.phase == "installing"
   derive shown = engine.devices.filter(d => d.connected or not connectedOnly)
   // The update screen's bar has no Back while an update runs.
   derive held = running and top(nav).name == "update"
@@ -92,6 +104,8 @@ component App
     if not running
       send started = start(aimed, aimedPlugin, what, aimedSerial)
       nav = push(nav, path("update", aimed))
+  action updateApp
+    send installing = install()
   action finish
     send dismissed = dismiss()
     nav = back(nav)
@@ -131,6 +145,8 @@ component App
                       if d.connected
                         text (d.error != "" ? "Needs attention" : kind(d) == "" ? installed(d) : `Firmware ${installed(d)} · ${kind(d)}`) color="-exact-secondary-label" font="-exact-subheadline"
                     image "symbol:forward-chevron" color="-exact-tertiary-label" aria-hidden=true
+            if engine.update.phase != ""
+              UpdateBar(update=engine.update, install=updateApp)
         if e.name == "device"
           column navigationKey=`${e.id}` class=Cuts navigationScroll=`device-${e.id}` position="absolute" inset=0 background-color="-exact-background"
             header display="flex" align-items="center" padding="8px 20px"
@@ -139,7 +155,7 @@ component App
               text (match first(engine.devices.filter(d => d.id == e.params.id)) { case some(d) => d.name, case none => "Device" }) role="heading" aria-level=2
             scroll id=`device-${e.id}` flex=1 min-height=0
               for d in engine.devices.filter(d => d.id == e.params.id) key=d.id
-                DeviceDetail(d=d, front=(top(nav).id == e.id), running=running, flash=askFlash(d), restore=askRestore(d))
+                DeviceDetail(d=d, front=(top(nav).id == e.id), running=(running or restarting), flash=askFlash(d), restore=askRestore(d))
         if e.name == "update"
           column navigationKey=`${e.id}` position="absolute" inset=0
             header display="flex" align-items="center" padding="8px 20px"
@@ -159,6 +175,24 @@ component App
           text "Revert"
         button commandfor="confirm-restore" command="close" testId="confirm-restore-cancel"
           text "Cancel"
+
+component UpdateBar
+  props
+    update: AppUpdate
+    install: action
+  view
+    row align-items="center" gap=12 padding="8px 24px" min-height=56 box-sizing="border-box" flex-shrink=0 border-top="1px solid -exact-separator" background-color="-exact-secondary-background" testId="update-bar"
+      column flex=1 min-width=0 gap=2
+        text (update.phase == "available" ? `Firmob ${update.version} is available` : update.phase == "downloading" ? `Downloading Firmob ${update.version}…` : update.phase == "installing" ? "Installing. Firmob will restart in a moment." : "Firmob couldn’t update") font-weight=600 testId="update-text"
+        if update.phase == "failed"
+          text update.message color="-exact-secondary-label" font="-exact-subheadline" testId="update-error"
+      if update.phase == "available" or update.phase == "failed"
+        button press=install buttonStyle="filled" testId="update-app"
+          text (update.phase == "failed" ? "Try Again" : "Download and Update")
+      else if update.phase == "downloading"
+        progress value=update.progress max=1 width=160 aria-label="Downloaded" testId="update-progress"
+      else
+        progress aria-label="Installing"
 
 component DeviceDetail
   props
