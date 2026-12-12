@@ -134,7 +134,7 @@ component App
                     box width=168 height=136 flex-shrink=0
                       // Only on the page in front, so that it flies from one to the other.
                       if top(nav).id == e.id
-                        box class=Photo sharedElement=`photo-${d.id}` testId=`photo-${d.id}`
+                        box class=Photo padding=8 border-radius=8 sharedElement=`photo-${d.id}` testId=`photo-${d.id}`
                           image d.image width="100%" height="100%" object-fit="contain" aria-hidden=true
                     column flex=1 min-width=0 gap=4
                       text d.name font="-exact-title2" font-weight=600
@@ -205,9 +205,11 @@ component DeviceDetail
   view
     column padding="20px 24px 24px" gap=20 max-width="40rem" margin-left="auto" margin-right="auto" width="100%" box-sizing="border-box"
       row gap=24 align-items="center"
-        box width=240 height=196 flex-shrink=0
+        // One and a half times the list's photo, padding and corners included: a flight scales
+        // the whole frame, so other proportions would jump as it starts and lands.
+        box width=252 height=204 flex-shrink=0
           if front
-            box class=Photo sharedElement=`photo-${d.id}` testId="photo"
+            box class=Photo padding=12 border-radius=12 sharedElement=`photo-${d.id}` testId="photo"
               image d.image width="100%" height="100%" object-fit="contain" aria-label=d.name
         column flex=1 min-width=0 gap=16 animation="fade-in 220ms ease-out both"
           column gap=3
@@ -233,7 +235,7 @@ component DeviceDetail
       column gap=10 animation="fade-in 220ms ease-out both"
         row gap=12 align-items="center"
           button press=flash buttonStyle="filled" disabled=(reason != "") testId="flash"
-            text (d.custom ? "Flash Again" : "Flash Custom Firmware")
+            text (d.custom and d.version == d.offered ? "Flash Again" : "Flash Custom Firmware") testId="flash-label"
           button press=restore disabled=(reason != "") testId="restore"
             text "Revert to Factory"
         if reason != ""
@@ -309,8 +311,8 @@ style Card
   display="flex"
   align-items="center"
   gap=20
-  padding=14
-  border-radius=16
+  padding=12
+  border-radius=20
   background-color="-exact-secondary-background"
   color="-exact-label"
   text-decoration="none"
@@ -319,13 +321,12 @@ style Card
 style Photo
   // exact-accept lower-colour-one-scheme
   background-color="#ffffff"
-  border-radius=12
   overflow="hidden"
-  padding=8
   box-sizing="border-box"
   width="100%"
   height="100%"
-  -exact-layout-transition="320ms ease"
+  // Critically damped, as macOS moves things: no bounce, settled in about 0.4 s.
+  -exact-layout-transition="-exact-spring(322, 36, 1)"
 
 // The page swaps at once, under the flying photo.
 style Cuts
@@ -336,7 +337,7 @@ style Cuts
 
 style Panel
   padding=18
-  border-radius=16
+  border-radius=20
   background-color="-exact-secondary-background"
 
 keyframes fade-in
