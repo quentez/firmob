@@ -1,0 +1,34 @@
+#!/usr/bin/perl
+# `xcrun`, for a Mac with only the Command Line Tools; .toolchain/env.sh puts it first on PATH.
+# Two changes to `swift build`:
+# - It uses SwiftPM's native build system. The default one takes the same toolchain for XcodeDefault
+#   or CommandLineTools at random, and each change of mind recompiles all of Exact.
+# - It is killed after 60 seconds, so a lost cache is an error at once and never a long rebuild.
+use strict; use warnings;
+my @args = @ARGV;
+unless (@args >= 2 && $args[0] eq 'swift' && $args[1] eq 'build') { exec '/usr/bin/xcrun', @args or die "xcrun: $!\n" }
+splice @args, 2, 0, '--build-system', 'native' unless grep { $_ eq '--build-system' } @args;
+my $limit = 60;
+my $child = fork // die "fork: $!\n";
+if (!$child) { exec @{[$ENV{FIRMOB_XCRUN_TEST} // '/usr/bin/xcrun']}, @args or die "xcrun: $!\n" }
+# Everything below the build, which Swift's compilers leave by group and, once it dies, by parent: so
+# each is frozen as it is found, and all are killed at the end.
+sub stop {
+  my %seen = ($child => 1);
+  kill 'STOP', $child;
+  for my $pass (1 .. 20) {
+    my $new = 0;
+    for (split /\n/, `/bin/ps -axo pid=,ppid=`) {
+      my ($pid, $parent) = split;
+      next if $seen{$pid} or !$seen{$parent};
+      kill 'STOP', $pid; $seen{$pid} = 1; $new = 1;
+    }
+    last unless $new;
+  }
+  kill 'KILL', keys %seen;
+}
+$SIG{$_} = sub { stop(); exit 130 } for qw(TERM INT HUP);
+$SIG{ALRM} = sub { stop(); print STDERR "error: stopped: this Swift build took over $limit seconds, so the build cache was lost. Find out why before building again.\n"; exit 124 };
+alarm $limit;
+waitpid $child, 0;
+exit($? & 127 ? 128 + ($? & 127) : $? >> 8);

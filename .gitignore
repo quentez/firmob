@@ -10,3 +10,4 @@
 /app/modules/apple/*.xcframework/
 /dist/
 /.secrets/
+/native/target/

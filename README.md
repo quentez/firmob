@@ -25,11 +25,14 @@ cd app && bun exact.mjs mac --run
 
 ## Release
 
+Raise the version in `VERSION`, then merge to `release-stable`:
+
 ```sh
-git tag v0.2.0 && git push origin v0.2.0
+git push origin main:release-stable
 ```
 
-GitHub then builds it, signs it, has Apple notarize it, and publishes it on
+Pushes to `main` are only built and tested. A push to `release-stable` is built, tested, and published
+as `v<VERSION>` (a version already released is refused). GitHub builds it, signs it, has Apple notarize it, and publishes it on
 [Releases](https://github.com/quentez/firmob/releases). On each launch, the app reads `appcast.xml`
 from the latest release and offers it if it's newer
 ([Sparkle](https://sparkle-project.org), with `app/modules/apple/Updates.swift` as its interface).
