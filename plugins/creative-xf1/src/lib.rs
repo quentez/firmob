@@ -109,9 +109,14 @@ impl Plugin for CreativeXf1 {
             "bytes": firmware.bytes.len(), "sha256": fot::sha256(&firmware.bytes),
         });
         report.log(&start.to_string());
+        usb::capture_messages();
         let result = usb::open_speaker(serial)
             .and_then(|mut speaker| usb::transfer(&mut speaker, &firmware.bytes, report, usb::SETTLE));
         if let Err(error) = &result {
+            // libusb names the macOS error its own error code hides ("Other error").
+            for message in usb::messages() {
+                report.log(&serde_json::json!({"event": "libusb", "message": message}).to_string());
+            }
             report.log(&serde_json::json!({"event": "error", "error": error}).to_string());
         }
         result
