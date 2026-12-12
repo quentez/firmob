@@ -3,9 +3,32 @@
 
 use crate::format::u32_at;
 use firmob_plugin::Report;
-use rusb::{Device, DeviceHandle, GlobalContext, TransferType};
+use rusb::{Device, DeviceHandle, GlobalContext, LogCallbackMode, LogLevel, TransferType, UsbContext};
 use serde_json::json;
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+static MESSAGES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Keeps libusb's warnings and errors, for `messages`.
+pub fn capture_messages() {
+    let mut context = GlobalContext::default();
+    context.set_log_level(LogLevel::Info);
+    context.set_log_callback(
+        Box::new(|_, message| {
+            let mut kept = MESSAGES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if kept.len() < 200 {
+                kept.push(message.trim_end().to_string());
+            }
+        }),
+        LogCallbackMode::Context,
+    );
+}
+
+/// What libusb said since `capture_messages`.
+pub fn messages() -> Vec<String> {
+    std::mem::take(&mut *MESSAGES.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+}
 
 const VID: u16 = 0x041E;
 const PID: u16 = 0x32B9;
@@ -15,6 +38,10 @@ const CHUNK: usize = 512;
 const OUT: u8 = 0x01;
 const IN: u8 = 0x81;
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// macOS takes the released driver down in the background, and refuses a claim until it is
+/// gone ("out of resources"): claims are retried for this long, every `CLAIM_RETRY`.
+const CLAIM_WAIT: Duration = Duration::from_secs(3);
+const CLAIM_RETRY: Duration = Duration::from_millis(100);
 /// The firmware reboots just after acknowledging its last chunk; let it finish first.
 pub const SETTLE: Duration = Duration::from_secs(3);
 
@@ -23,11 +50,17 @@ pub struct UsbError {
     message: String,
     /// The device is no longer there.
     gone: bool,
+    /// macOS may allow it a moment later ("out of resources" is libusb's Other).
+    passing: bool,
 }
 
 impl From<rusb::Error> for UsbError {
     fn from(error: rusb::Error) -> UsbError {
-        UsbError { message: error.to_string(), gone: error == rusb::Error::NoDevice }
+        UsbError {
+            message: error.to_string(),
+            gone: error == rusb::Error::NoDevice,
+            passing: matches!(error, rusb::Error::Other | rusb::Error::Busy),
+        }
     }
 }
 
@@ -321,7 +354,17 @@ fn attempt(
         link.detach()?;
         *detached = true;
     }
-    link.claim()?;
+    let mut tries = 1;
+    while let Err(error) = link.claim() {
+        if !error.passing || tries * CLAIM_RETRY >= CLAIM_WAIT {
+            return Err(format!("Could not claim the XF1 USB interface: {}", error.message));
+        }
+        std::thread::sleep(CLAIM_RETRY);
+        tries += 1;
+    }
+    if tries > 1 {
+        note(report, &format!("USB interface claimed after {tries} tries."));
+    }
     *claimed = true;
     link.check_interface()?;
     let mut transport = BulkOnly { link, tag: 0 };
@@ -430,6 +473,8 @@ mod tests {
         checks: usize,
         detach_error: Option<UsbError>,
         claim_error: Option<UsbError>,
+        /// Claims refused before one succeeds.
+        claim_refusals: usize,
         release_error: Option<UsbError>,
         attach_error: Option<UsbError>,
         tag: u32,
@@ -488,6 +533,10 @@ mod tests {
         }
         fn claim(&mut self) -> Result<(), UsbError> {
             self.calls.push("claim");
+            if self.claim_refusals > 0 {
+                self.claim_refusals -= 1;
+                return Err(rusb::Error::Other.into());
+            }
             self.claim_error.clone().map_or(Ok(()), Err)
         }
         fn release(&mut self) -> Result<(), UsbError> {
@@ -605,6 +654,23 @@ mod tests {
             assert!(!fake.writes.iter().any(|(_, d)| d.len() == CHUNK || d[15] == FLASH_CDB[0]));
             assert_eq!(fake.calls, calls);
         }
+    }
+
+    #[test]
+    fn retries_a_claim_while_the_driver_goes() {
+        let mut fake = Fake { claim_refusals: 2, ..Fake::default() };
+        let (result, report) = run(&mut fake, CHUNK);
+        assert_eq!(result, Ok(()));
+        assert_eq!(fake.calls[..4], ["detach", "claim", "claim", "claim"]);
+        assert!(report.text().contains("claimed after 3 tries"));
+
+        let mut fake = Fake { claim_refusals: 1000, ..Fake::default() };
+        let (result, report) = run(&mut fake, CHUNK);
+        assert!(result.unwrap_err().starts_with("Could not claim"));
+        assert_eq!(fake.calls.iter().filter(|c| **c == "claim").count(), 30);
+        assert_eq!(fake.calls.last(), Some(&"attach"));
+        assert!(!fake.writes.iter().any(|(_, d)| d.len() == CHUNK));
+        assert!(report.progress.is_empty());
     }
 
     #[test]

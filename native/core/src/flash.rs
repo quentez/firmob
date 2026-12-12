@@ -3,7 +3,7 @@ use crate::engine::{Phase, Shared, lock_path};
 use firmob_plugin::{Action, Firmware, Info, support_dir};
 use std::fs::{self, DirBuilder, File};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::{ffi::OsStrExt, fs::DirBuilderExt, net::UnixListener, process::CommandExt};
+use std::os::unix::{fs::DirBuilderExt, fs::PermissionsExt, net::UnixListener, process::CommandExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -48,27 +48,29 @@ fn program() -> Result<PathBuf, Failure> {
     path.filter(|p| p.is_file()).ok_or_else(|| Failure::before("Part of Firmob is missing. Reinstall the app."))
 }
 
-/// `text` as one word of a shell command.
-fn quoted(text: &[u8]) -> String {
-    format!("'{}'", String::from_utf8_lossy(text).replace('\'', r"'\''"))
-}
+/// The askpass `sudo -A` runs, as the person, to ask for their password in a dialog. Its words
+/// come from the environment, so they are never part of a script.
+const ASKPASS: &str = r#"#!/bin/sh
+exec /usr/bin/osascript -e 'on run argv' \
+  -e 'activate' \
+  -e 'text returned of (display dialog (item 1 of argv) default answer "" with hidden answer with title "Firmob" with icon caution buttons {"Cancel", "OK"} default button "OK" cancel button "Cancel")' \
+  -e 'end run' "$FIRMOB_PROMPT"
+"#;
 
-fn command(info: &Info, program: &Path, arguments: &[&std::ffi::OsStr]) -> Command {
+// Root through sudo, as from Terminal: root from `do shell script … with administrator privileges`
+// can't claim an interface whose driver it released ("out of resources"), the original patcher's too.
+fn command(info: &Info, program: &Path, arguments: &[&std::ffi::OsStr], askpass: &Path) -> Command {
     if !info.needs_root {
         let mut command = Command::new(program);
         command.args(arguments);
         return command;
     }
-    let words = std::iter::once(program.as_os_str()).chain(arguments.iter().copied());
-    let line = words.map(|w| quoted(w.as_bytes())).collect::<Vec<_>>().join(" ");
-    let mut command = Command::new("/usr/bin/osascript");
-    // The command is an argument of the script, so it is never part of its source.
-    for source in ["on run argv",
-        "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges",
-        "end run"] {
-        command.arg("-e").arg(source);
-    }
-    command.arg(line).arg(format!("Firmob needs your password to update the firmware on your {}.", info.name));
+    let mut command = Command::new("/usr/bin/sudo");
+    // -k: a password each time, as before; -A: from the askpass, since there is no terminal.
+    command.args(["-k", "-A", "--"]).arg(program).args(arguments);
+    command.env("SUDO_ASKPASS", askpass);
+    command.env("FIRMOB_PROMPT", format!(
+        "Firmob needs your Mac password to update the firmware on your {}.", info.name));
     command
 }
 
@@ -97,7 +99,10 @@ pub(crate) fn run(info: &Info, action: Action, firmware: &Firmware, serial: &str
     let lock = lock_path();
     let arguments = [info.id.as_ref(), action.name().as_ref(), image.as_os_str(), firmware.version.as_ref(),
         serial.as_ref(), socket.as_os_str(), lock.as_os_str()];
-    let mut child = command(info, &program, &arguments)
+    let askpass = scratch.0.join("askpass");
+    fs::write(&askpass, ASKPASS).map_err(wrong("Could not prepare the installer"))?;
+    fs::set_permissions(&askpass, fs::Permissions::from_mode(0o700)).map_err(wrong("Could not prepare the installer"))?;
+    let mut child = command(info, &program, &arguments, &askpass)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped())
         .process_group(0) // Quitting the app must not signal it.
         .spawn().map_err(wrong("Could not start the installer"))?;
@@ -110,8 +115,8 @@ pub(crate) fn run(info: &Info, action: Action, firmware: &Firmware, serial: &str
         }
         if let Ok(Some(_)) = child.try_wait() {
             let said = said(&mut child);
-            // osascript's "User canceled."
-            if said.contains("(-128)") {
+            // The askpass's osascript: "User canceled. (-128)"; sudo then gives up for want of a password.
+            if said.contains("(-128)") || said.contains("no password was provided") {
                 return Err(Failure::Cancelled);
             }
             return Err(Failure::before(format!("The installer could not start. {said}").trim().to_string()));
@@ -164,9 +169,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shell_words_survive_quoting() {
-        let text = "a 'b' $(c) \"d\" \\";
-        let out = Command::new("/bin/sh").arg("-c").arg(format!("printf %s {}", quoted(text.as_bytes()))).output().unwrap();
-        assert_eq!(String::from_utf8(out.stdout).unwrap(), text);
+    fn root_goes_through_sudo_with_each_argument_a_word() {
+        let info = firmob_plugin::Info {
+            id: "x", name: "X", vendor: "", model: "", custom_name: "", custom_version: "", improvements: &[],
+            caution: "", connect_hint: "", reboot_seconds: 0, needs_root: true,
+        };
+        let words: [&std::ffi::OsStr; 2] = ["a 'b' $(c)".as_ref(), "d".as_ref()];
+        let command = command(&info, Path::new("/x/firmob-flash"), &words, Path::new("/s/askpass"));
+        assert_eq!(command.get_program(), "/usr/bin/sudo");
+        let args: Vec<_> = command.get_args().collect();
+        assert_eq!(args, ["-k", "-A", "--", "/x/firmob-flash", "a 'b' $(c)", "d"]);
+        assert!(command.get_envs().any(|(k, v)| k == "SUDO_ASKPASS" && v == Some("/s/askpass".as_ref())));
+    }
+
+    #[test]
+    fn the_askpass_is_a_valid_script() {
+        let out = Command::new("/bin/sh").arg("-n").arg("-c").arg(ASKPASS).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     }
 }
