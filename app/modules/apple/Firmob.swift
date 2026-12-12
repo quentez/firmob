@@ -91,7 +91,7 @@ final class Firmob: ExactModule {
 
 let exactModule: ExactModule.Type = Firmob.self
 
-/// Three pretend devices: "good" updates, "bad" fails, "away" is not connected.
+/// Three pretend devices: "good" updates, "bad" fails and has an older custom version, "away" is not connected.
 private final class TestEngine {
     private let context: ExactModuleContext
     private var job: [String: Any] = TestEngine.idle
@@ -100,15 +100,15 @@ private final class TestEngine {
                                               "message": "", "touched": false, "log": ""]
     init(_ context: ExactModuleContext) { self.context = context }
 
-    private func device(_ id: String, _ name: String, connected: Bool, custom: Bool = false) -> [String: Any] {
+    private func device(_ id: String, _ name: String, connected: Bool, version: String = "2.0", custom: Bool = false) -> [String: Any] {
         ["id": id, "plugin": id, "name": name, "vendor": "Example", "model": "T-100", "image": "assets/devices/creative-xf1.png",
          "customName": "Better volume", "offered": "2.0", "improvements": ["Volume keys work over USB", "The knob and your Mac stay in sync"],
          "caution": "", "hint": "Connect it to power and to this Mac with a USB data cable.", "connected": connected,
-         "serial": connected ? "SN-\(id)" : "", "version": connected ? "2.0" : "", "custom": custom, "error": ""]
+         "serial": connected ? "SN-\(id)" : "", "version": connected ? version : "", "custom": custom, "error": ""]
     }
     var state: [String: Any] {
         ["ready": true, "job": job, "update": update, "devices": [device("good", "Good Speaker", connected: true, custom: custom),
-                                                 device("bad", "Bad Speaker", connected: true), device("away", "Away Speaker", connected: false)]]
+                                                 device("bad", "Bad Speaker", connected: true, version: "1.0", custom: true), device("away", "Away Speaker", connected: false)]]
     }
     private func set(_ changes: [String: Any]) {
         job.merge(changes) { $1 }

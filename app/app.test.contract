@@ -25,6 +25,7 @@ test "cancelling the confirmation starts nothing"
   clock settle
   expect text "current" == "2.0"
   expect text "kind" == "Factory"
+  expect text "flash-label" == "Flash Custom Firmware"
   tap "flash"
   clock settle
   tap "confirm-flash-cancel"
@@ -57,6 +58,15 @@ test "flash, then done"
   clock settle
   clock data
   expect text "kind" == "Better volume"
+  expect text "flash-label" == "Flash Again"
+
+test "an older custom version is not flashed again"
+  clock data
+  tap "device-bad"
+  clock settle
+  expect text "current" == "1.0"
+  expect text "kind" == "Better volume"
+  expect text "flash-label" == "Flash Custom Firmware"
 
 test "a failure midway warns against trying again"
   clock data
