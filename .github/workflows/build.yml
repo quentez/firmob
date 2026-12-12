@@ -1,10 +1,9 @@
-# Every push is built and tested. A tag such as v0.2.0 is also signed, notarized and published,
-# which offers it to every installed copy. README.md lists the secrets that needs.
+# Every push is built and tested. A push to release-stable is also signed, notarized and published
+# as the version in VERSION, which offers it to every installed copy. README.md lists the secrets.
 name: Build
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [main, release-stable]
   pull_request:
 
 permissions:
@@ -12,7 +11,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/release-stable' }}
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -30,7 +29,7 @@ jobs:
       - run: tools/test.sh
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/release-stable'
     needs: test
     runs-on: xcode-27
     timeout-minutes: 90
@@ -41,6 +40,14 @@ jobs:
         with:
           fetch-depth: 0 # The build number is the commit count.
       - uses: ./.github/actions/setup
+
+      - name: Version
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::v$version is already released: raise VERSION before merging to release-stable"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Signing credentials
         env:
@@ -73,9 +80,9 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
 
       - name: Build, sign and notarize
-        run: tools/release.sh "${GITHUB_REF_NAME#v}" --signed
+        run: tools/release.sh "$VERSION" --signed
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Firmob ${GITHUB_REF_NAME#v}" --generate-notes dist/release/"${GITHUB_REF_NAME#v}"/*
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Firmob $VERSION" --generate-notes dist/release/"$VERSION"/*
