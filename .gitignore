@@ -1,13 +1,5 @@
 .DS_Store
 /.toolchain/
-/app/.exact/
-/app/target/
-/app/dist/
-/app/node_modules/
-/app/app.contract.d.ts
-/app/assets/devices/
-/app/flash-bin/
-/app/modules/apple/*.xcframework/
 /dist/
 /.secrets/
 /native/target/

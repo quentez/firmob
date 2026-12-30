@@ -4,24 +4,23 @@ A Mac app that installs custom firmware on supported devices, or puts the factor
 
 | Folder | What it is |
 | --- | --- |
-| `app/` | The screens, an [Exact](https://exact.expo.dev) app. |
+| `mac/` | The app: SwiftUI screens, and Sparkle for its own updates. |
 | `native/` | Rust: the engine the app runs on a background thread, and `firmob-flash`, which installs firmware with administrator rights. |
 | `plugins/` | One folder per device. [How to add one](plugins/README.md). |
 | `tools/` | Build and test scripts. |
 
 ## Build
 
-Needs Apple's Command Line Tools, Bun and rustup. The
-[Exact](https://github.com/expo/exact) checkout goes in `.toolchain/exact`, at commit
-`a9cc4c5752bc4980d053381d89510c3e02434556`. Git ignores `.toolchain/`.
+Needs Apple's Command Line Tools (Xcode works too) and rustup.
 
 ```sh
-tools/build-native.sh             # after changing native/ or plugins/
-cd app && bun exact.mjs mac --run
+tools/build-app.sh                # builds mac/build/Firmob.app, Rust included, in seconds
+open mac/build/Firmob.app
 ```
 
-`tools/build-native.sh --demo` adds a pretend device, to try the app without hardware.
-`tools/test.sh` runs every test.
+`FIRMOB_PRETEND=1 mac/build/Firmob.app/Contents/MacOS/Firmob` shows pretend devices instead, to
+try the screens without hardware. `tools/build-app.sh --demo` adds a pretend device to the
+real engine. `tools/test.sh` runs every test.
 
 ## Release
 
@@ -35,7 +34,7 @@ Pushes to `main` are only built and tested. A push to `release-stable` is built,
 as `v<VERSION>` (a version already released is refused). GitHub builds it, signs it, has Apple notarize it, and publishes it on
 [Releases](https://github.com/quentez/firmob/releases). On each launch, the app reads `appcast.xml`
 from the latest release and offers it if it's newer
-([Sparkle](https://sparkle-project.org), with `app/modules/apple/Updates.swift` as its interface).
+([Sparkle](https://sparkle-project.org), with `mac/Sources/FirmobKit/Updates.swift` as its interface).
 `tools/release.sh 0.2.0` builds one here, without notarization.
 
 That needs these [repository secrets](https://docs.github.com/actions/security-guides/using-secrets-in-github-actions):

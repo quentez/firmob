@@ -16,23 +16,21 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
   RUSTUP_TOOLCHAIN: 1.100.1
-  EXACT_FEEDBACK: 0
 
 jobs:
   test:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: tools/build-native.sh
       - run: tools/test.sh
 
   release:
     if: github.ref == 'refs/heads/release-stable'
     needs: test
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -75,7 +73,7 @@ jobs:
           security list-keychains -d user -s "$keychain" login.keychain-db
 
           printf %s "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
-          xcrun notarytool store-credentials exact-notary \
+          xcrun notarytool store-credentials firmob-notary \
             --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
           rm "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
 

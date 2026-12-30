@@ -1,4 +1,5 @@
 {
+  "originHash" : "6494d9f582db6fef8572fd3522ad9cc8c5c5eeb147686fafd86ab92865bec8c9",
   "pins" : [
     {
       "identity" : "sparkle",
@@ -10,5 +11,5 @@
       }
     }
   ],
-  "version" : 2
+  "version" : 3
 }
