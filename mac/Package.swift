@@ -36,6 +36,7 @@ let package = Package(
             dependencies: ["FirmobKit"],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
+        .executableTarget(name: "FirmobScreens", dependencies: ["FirmobKit"]),
         .testTarget(name: "FirmobKitTests", dependencies: ["FirmobKit"]),
     ]
 )

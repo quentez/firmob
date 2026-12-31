@@ -126,7 +126,7 @@ public struct RootView: View {
             if let d = model.device(id) {
                 DeviceDetail(model: model, d: d)
             }
-        case .update(let id): UpdateProgress(model: model, name: model.device(id)?.name ?? "device")
+        case .update(let id): UpdateProgress(model: model, device: model.device(id))
         }
     }
 }
@@ -210,29 +210,45 @@ struct DeviceList: View {
     let front: Bool
 
     var body: some View {
+        let devices = model.shown
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        Text("Choose a device to update").foregroundStyle(.secondary)
-                        Spacer()
-                        Toggle("Connected only", isOn: $model.connectedOnly).toggleStyle(.checkbox)
+            HStack {
+                Text("Choose a device to update").font(.title3.weight(.semibold))
+                Spacer()
+                Toggle("Connected only", isOn: $model.connectedOnly).toggleStyle(.checkbox)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 16)
+            .opacity(front ? 1 : 0)
+
+            if !model.state.ready {
+                ProgressView("Looking for devices…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if devices.isEmpty {
+                ContentUnavailableView("No Devices Connected", systemImage: "cable.connector",
+                                       description: Text("Connect a supported device by USB and turn it on."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.bottom, 36)
+            } else {
+                GeometryReader { space in
+                    // A sole device fills the available space. Multiple units use compact rows.
+                    let height = devices.count == 1 ? max(0, space.size.height - 24) : nil
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ForEach(devices) { d in
+                                Button {
+                                    model.lift(d.id)
+                                    DispatchQueue.main.async { model.open(d) }
+                                } label: { card(d, minimumHeight: height) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 24)
                     }
-                    .opacity(front ? 1 : 0)
-                    if model.state.ready && model.shown.isEmpty {
-                        ContentUnavailableView("No Devices Connected", systemImage: "cable.connector",
-                                               description: Text("Connect a supported device by USB and turn it on."))
-                            .padding(.top, 40)
-                    }
-                    ForEach(model.shown) { d in
-                        Button {
-                            model.lift(d.id)
-                            DispatchQueue.main.async { model.open(d) }
-                        } label: { card(d) }
-                            .buttonStyle(.plain)
-                    }
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
             }
             if model.update.phase != .none {
                 UpdateBar(update: model.update, install: model.updateApp)
@@ -241,33 +257,46 @@ struct DeviceList: View {
         .animation(fade, value: front)
     }
 
-    private func card(_ d: Device) -> some View {
-        HStack(spacing: 20) {
+    private func card(_ d: Device, minimumHeight: CGFloat?) -> some View {
+        let single = minimumHeight != nil
+        let width: CGFloat = single ? 231 : 126
+        let status: Color = !d.connected ? .secondary.opacity(0.5) : d.error.isEmpty ? .green : .orange
+        let layout = single ? AnyLayout(VStackLayout(spacing: 20)) : AnyLayout(HStackLayout(spacing: 18))
+        return layout {
             ZStack {
                 // RootView draws the featured one, above the pages.
                 if d.id != model.featured {
                     Photo(plugin: d.plugin)
                 }
             }
-            .frame(width: 168, height: 136)
+            .frame(width: width, height: width * 136 / 168)
             .place("list-\(d.id)")
-            VStack(alignment: .leading, spacing: 4) {
-                Text(d.name).font(.title2.weight(.semibold))
+            VStack(alignment: single ? .center : .leading, spacing: 4) {
+                Text(d.name).font(single ? .title.weight(.semibold) : .title2.weight(.semibold))
                 Text("\(d.vendor) \(d.model)").foregroundStyle(.secondary)
-                HStack(spacing: 7) {
-                    Circle().fill(d.connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 9, height: 9)
+                HStack(spacing: 6) {
+                    Circle().fill(status).frame(width: 8, height: 8)
                     Text(d.connected ? "Connected" : "Not connected")
                 }
-                .padding(.top, 10)
+                .padding(.top, 8)
                 if d.connected {
-                    Text(d.summary).font(.subheadline).foregroundStyle(.secondary)
+                    Text(d.summary).font(.callout).foregroundStyle(.secondary)
                 }
             }
+            .multilineTextAlignment(single ? .center : .leading)
+            .frame(maxWidth: .infinity, minHeight: single ? 96 : nil, alignment: single ? .top : .leading)
             .opacity(front ? 1 : 0)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.forward").foregroundStyle(.tertiary)
         }
-        .padding(12)
+        .padding(.trailing, single ? 0 : 28)
+        .padding(.vertical, single ? 20 : 12)
+        .padding(.horizontal, 12)
+        .frame(minHeight: minimumHeight)
+        .overlay(alignment: .trailing) {
+            Image(systemName: "chevron.forward")
+                .fontWeight(.semibold)
+                .foregroundStyle(.tertiary)
+                .padding(.trailing, 18)
+        }
         .background(well, in: RoundedRectangle(cornerRadius: 20))
         .contentShape(RoundedRectangle(cornerRadius: 20))
     }
@@ -282,24 +311,23 @@ struct DeviceDetail: View {
 
     var body: some View {
         let reason = model.reason(d)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 24) {
-                    // One and a half times the list's photo.
-                    ZStack {
-                        if model.featured != d.id {
-                            Photo(plugin: d.plugin)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 28) {
+                        ZStack {
+                            if model.featured != d.id {
+                                Photo(plugin: d.plugin)
+                            }
                         }
+                        .frame(width: 252, height: 204)
+                        .place("detail-\(d.id)")
+                        VStack(alignment: .leading, spacing: 20) {
+                            fact("Current firmware", d.installed, d.kind)
+                            fact("Custom firmware", d.offered, d.customName)
+                        }
+                        .opacity(shown ? 1 : 0)
                     }
-                    .frame(width: 252, height: 204)
-                    .place("detail-\(d.id)")
-                    VStack(alignment: .leading, spacing: 16) {
-                        fact("Current firmware", d.installed, d.kind)
-                        fact("Custom firmware", d.offered, d.customName)
-                    }
-                    .opacity(shown ? 1 : 0)
-                }
-                Group {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("What it improves").font(.headline)
                         ForEach(d.improvements, id: \.self) { line in
@@ -309,38 +337,48 @@ struct DeviceDetail: View {
                             }
                         }
                     }
-                    .padding(18)
+                    .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(well, in: RoundedRectangle(cornerRadius: 20))
+                    .background(well, in: RoundedRectangle(cornerRadius: 16))
+                    .opacity(shown ? 1 : 0)
+
                     if !d.caution.isEmpty {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                             Text(d.caution).foregroundStyle(.secondary)
                         }
+                        .opacity(shown ? 1 : 0)
                     }
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            Button(d.flashLabel) { model.ask(.flash, d) }
-                                .buttonStyle(.borderedProminent)
-                            Button("Revert to Factory") { model.ask(.restore, d) }
-                        }
-                        .disabled(!reason.isEmpty)
-                        if !reason.isEmpty {
-                            Text(reason).font(.subheadline).foregroundStyle(.secondary)
-                        }
+                    if !reason.isEmpty {
+                        Text(reason).font(.callout).foregroundStyle(.secondary)
+                            .opacity(shown ? 1 : 0)
                     }
                 }
-                .opacity(shown ? 1 : 0)
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 16)
             }
-            .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
+            .scrollBounceBehavior(.basedOnSize)
+            HStack {
+                Button("Revert to Factory") { model.ask(.restore, d) }
+                Spacer()
+                Button(d.flashLabel) { model.ask(.flash, d) }
+                    .buttonStyle(.borderedProminent)
+            }
+            .disabled(!reason.isEmpty)
+            .controlSize(.large)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .overlay(alignment: .top) { Divider() }
+            .opacity(shown ? 1 : 0)
         }
         .onAppear { withAnimation(fade) { appeared.wrappedValue = true } }
     }
 
     private func fact(_ label: String, _ value: String, _ note: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold)).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.callout).foregroundStyle(.secondary)
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit().textSelection(.enabled)
             if !note.isEmpty {
                 Text(note).foregroundStyle(.secondary)
             }
@@ -353,11 +391,11 @@ struct UpdateBar: View {
     let install: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(update.headline).fontWeight(.semibold)
                 if update.phase == .failed {
-                    Text(update.message).font(.subheadline).foregroundStyle(.secondary)
+                    Text(update.message).font(.callout).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
@@ -365,6 +403,8 @@ struct UpdateBar: View {
             case .available, .failed:
                 Button(update.phase == .failed ? "Try Again" : "Download and Update", action: install)
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .fixedSize()
             case .downloading:
                 ProgressView(value: update.progress).frame(width: 160)
             default:
@@ -372,7 +412,8 @@ struct UpdateBar: View {
             }
         }
         .padding(.horizontal, 24)
-        .frame(minHeight: 56)
+        .padding(.vertical, 14)
+        .frame(minHeight: 64)
         .background(well)
         .overlay(alignment: .top) { Divider() }
     }
@@ -380,37 +421,67 @@ struct UpdateBar: View {
 
 struct UpdateProgress: View {
     let model: AppModel
-    let name: String
+    let device: Device?
 
     var body: some View {
         let job = model.job
-        VStack(spacing: 24) {
+        let name = device?.name ?? "device"
+        Group {
             if let outcome = job.outcome(name: name) {
-                OutcomeView(outcome: outcome) { withAnimation(flight) { model.finish() } }
+                GeometryReader { space in
+                    ScrollView {
+                        OutcomeView(outcome: outcome) { withAnimation(flight) { model.finish() } }
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: space.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
             } else {
-                VStack(spacing: 10) {
-                    Text(job.headline).font(.title2.weight(.semibold))
-                    if job.phase == .writing {
-                        ProgressView(value: job.progress)
-                        Text(job.percent).monospacedDigit().foregroundStyle(.secondary)
-                    } else {
-                        ProgressView().controlSize(.small)
-                        Text(job.detail(name: name)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let device {
+                                Text(device.name).font(.headline).foregroundStyle(.secondary)
+                            }
+                            Text(job.headline).font(.title.weight(.semibold))
+                            HStack(spacing: 10) {
+                                if job.phase == .writing {
+                                    ProgressView(value: job.progress).frame(width: 212)
+                                    Text(job.percent).monospacedDigit()
+                                } else {
+                                    ProgressView().controlSize(.small)
+                                    Text(job.detail(name: name)).foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(minHeight: 20)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if let device {
+                            Photo(plugin: device.plugin).frame(width: 126, height: 102)
+                        }
                     }
-                }
-                .frame(maxWidth: 420)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(["Prepare", "Authorize", "Install", "Restart and verify"].enumerated()), id: \.offset) { index, label in
-                        Step(label: label, index: index, at: job.phase.stage)
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(["Prepare", "Authorize", "Install", "Restart and verify"].enumerated()), id: \.offset) { index, label in
+                            if index > 0 { Divider().padding(.leading, 30) }
+                            Step(label: label, index: index, at: job.phase.stage)
+                                .frame(minHeight: 50)
+                        }
                     }
-                }
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    Text("Keep the power and USB connected.").foregroundStyle(.secondary)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 4)
+                    .background(well, in: RoundedRectangle(cornerRadius: 16))
+
+                    HStack(spacing: 12) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .frame(width: 18)
+                        Text("Keep the power and USB connected.").foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 20)
                 }
             }
         }
-        .multilineTextAlignment(.center)
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -422,11 +493,13 @@ struct Step: View {
     let at: Int
 
     var body: some View {
-        HStack(spacing: 9) {
-            Image(systemName: at > index ? "checkmark.circle.fill" : at == index ? "circle.dotted" : "circle")
-                .foregroundStyle(at > index ? Color.green : at == index ? Color.accentColor : Color.secondary.opacity(0.5))
+        HStack(spacing: 12) {
+            Image(systemName: at > index ? "checkmark.circle.fill" : at == index ? "circle.inset.filled" : "circle")
+                .font(.system(size: 15))
+                .foregroundStyle(at > index ? Color.green : at == index ? Color.accentColor : Color.secondary.opacity(0.55))
+                .frame(width: 18)
             Text(label)
-                .foregroundStyle(at >= index ? Color.primary : Color.secondary.opacity(0.6))
+                .foregroundStyle(at >= index ? Color.primary : Color.secondary)
                 .fontWeight(at == index ? .semibold : .regular)
         }
     }
@@ -437,19 +510,31 @@ struct OutcomeView: View {
     let finish: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: outcome.symbol).font(.system(size: 64)).foregroundStyle(tint)
-            Text(outcome.title).font(.title.weight(.semibold))
-            Text(outcome.message).foregroundStyle(.secondary).textSelection(.enabled)
-            if !outcome.log.isEmpty {
-                Text("Log: \(outcome.log)").font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+        VStack(spacing: 20) {
+            Image(systemName: outcome.symbol).font(.system(size: 60)).foregroundStyle(tint)
+            VStack(spacing: 8) {
+                Text(outcome.title).font(.title.weight(.semibold))
+                Text(outcome.message)
+                    .lineSpacing(2)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             }
-            Button(outcome.button, action: finish)
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .padding(.top, 8)
+            if !outcome.log.isEmpty {
+                Text("Log: \(outcome.log)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .padding(12)
+                    .background(well, in: RoundedRectangle(cornerRadius: 12))
+            }
+            Button(action: finish) {
+                Text(outcome.button).frame(minWidth: 64)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
         }
-        .frame(maxWidth: 460)
+        .frame(maxWidth: 400)
     }
 
     private var tint: Color {

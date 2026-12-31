@@ -22,6 +22,10 @@ open mac/build/Firmob.app
 try the screens without hardware. `tools/build-app.sh --demo` adds a pretend device to the
 real engine. `tools/test.sh` runs every test.
 
+On macOS 14.4 or later, run `tools/screenshots.sh` to capture the app in light and dark mode
+with simulated devices and updates. It saves PNGs in `mac/build/screens/` or a folder you
+pass as the first argument.
+
 Edit [Firmob.icon](mac/Firmob.icon) in Icon Composer or change the SVGs in its `Assets` folder.
 With Xcode 26 or later, the build compiles the layers and generates the icon for older Macs.
 After changing the artwork, run `tools/build-app.sh` with Xcode installed and copy

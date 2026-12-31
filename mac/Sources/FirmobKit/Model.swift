@@ -121,7 +121,7 @@ public struct Aim: Identifiable, Equatable, Sendable {
     public var button: String { action == .flash ? "Flash" : "Revert" }
     public var message: String {
         let what = action == .flash ? "unofficial firmware" : "the manufacturer’s latest firmware"
-        let text = "This installs \(what) on the device with serial number \(serial). A failed update can permanently disable it. Stop playback, and keep its power and USB connected until the update ends."
+        let text = "This installs \(what) on the device with serial number \(serial).\n\nA failed update can permanently disable it. Stop playback, and keep its power and USB connected until the update ends."
         return action == .flash && !caution.isEmpty ? "\(text) \(caution)" : text
     }
 }
