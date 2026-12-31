@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="spark" x1=".38" y1=".04" x2=".58" y2=".96">
+      <stop offset="0" stop-color="#fffcb0"/>
+      <stop offset=".42" stop-color="#ffca25"/>
+      <stop offset="1" stop-color="#ff7200"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#spark)" d="M432 303 H695 Q720 303 707 326 L670 396 Q661 413 642 413 H514 L492 478 H619 Q646 478 629 502 L417 738 C405 752 388 744 393 724 L437 589 H348 Q324 589 331 566 L402 327 Q409 303 432 303 Z"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="silver" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".06" stop-color="#f3faff"/>
+      <stop offset=".16" stop-color="#949fb3"/>
+      <stop offset=".29" stop-color="#ffffff"/>
+      <stop offset=".63" stop-color="#1a243d"/>
+      <stop offset="1" stop-color="#151c29"/>
+    </linearGradient>
+    <g id="row" fill="url(#silver)">
+      <rect x="299" y="131" width="72" height="160" rx="23"/>
+      <rect x="417" y="131" width="72" height="160" rx="23"/>
+      <rect x="535" y="131" width="72" height="160" rx="23"/>
+      <rect x="653" y="131" width="72" height="160" rx="23"/>
+    </g>
+  </defs>
+  <use xlink:href="#row"/>
+  <use xlink:href="#row" transform="rotate(90 512 512)"/>
+  <use xlink:href="#row" transform="rotate(180 512 512)"/>
+  <use xlink:href="#row" transform="rotate(270 512 512)"/>
+</svg>

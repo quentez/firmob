@@ -34,6 +34,7 @@ for photo in plugins/*/image.png; do
   cp "$photo" "$app/Contents/Resources/devices/$id.png"
 done
 sed -e "s/@VERSION@/$version/" -e "s/@BUILD@/$build/" mac/Info.plist > "$app/Contents/Info.plist"
+tools/build-icon.sh "$app/Contents"
 plutil -lint -s "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 echo "Built $app ($version, build $build)"

@@ -22,6 +22,11 @@ open mac/build/Firmob.app
 try the screens without hardware. `tools/build-app.sh --demo` adds a pretend device to the
 real engine. `tools/test.sh` runs every test.
 
+Edit [Firmob.icon](mac/Firmob.icon) in Icon Composer or change the SVGs in its `Assets` folder.
+With Xcode 26 or later, the build compiles the layers and generates the icon for older Macs.
+After changing the artwork, run `tools/build-app.sh` with Xcode installed and copy
+`mac/build/icon/Firmob.icns` to `mac/Firmob.icns` for Command Line Tools-only builds.
+
 ## Release
 
 Raise the version in `VERSION`, then merge to `release-stable`:
