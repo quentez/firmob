@@ -8,6 +8,7 @@
 	<key>CFBundleIdentifier</key><string>com.quentez.firmob</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>Firmob</string>
+	<key>NSHumanReadableCopyright</key><string>© 2026 Firmob contributors. GPLv3 or later. No warranty.</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
 	<key>CFBundleVersion</key><string>@BUILD@</string>

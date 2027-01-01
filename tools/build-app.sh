@@ -29,6 +29,16 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Helpers
 cp "$bin/Firmob" "$app/Contents/MacOS/"
 ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 install -m 755 .toolchain/native-target/release/firmob-flash "$app/Contents/Helpers/firmob/"
+
+licenses="$app/Contents/Resources/Licenses"
+mkdir -p "$licenses"
+cp LICENSE "$licenses/Firmob.txt"
+cp plugins/creative-xf1/THIRD_PARTY.md "$licenses/Creative XF1.txt"
+cp mac/.build/artifacts/sparkle/Sparkle/LICENSE "$licenses/Sparkle.txt"
+host=$(rustc -vV | sed -n 's/^host: //p')
+(cd native && cargo metadata --locked --format-version 1 --filter-platform "$host") |
+  swift tools/rust-licenses.swift > "$licenses/Rust dependencies.txt"
+
 for photo in plugins/*/image.png; do
   id=$(basename "$(dirname "$photo")")
   cp "$photo" "$app/Contents/Resources/devices/$id.png"

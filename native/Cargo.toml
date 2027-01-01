@@ -5,7 +5,7 @@ members = ["plugin-api", "registry", "core", "flash", "../plugins/creative-xf1",
 [workspace.package]
 edition = "2024"
 version = "0.1.0"
-license = "MIT"
+license = "GPL-3.0-or-later"
 
 [profile.release]
 # Keep unwinding: a plugin's panic is caught and reported.

@@ -23,7 +23,14 @@ struct FirmobApp: App {
             RootView(model: model)
         }
         .windowResizability(.contentSize)
-        .commands { CommandGroup(replacing: .newItem) {} }
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                if let folder = Bundle.main.url(forResource: "Licenses", withExtension: nil) {
+                    Button("Show Licenses") { NSWorkspace.shared.open(folder) }
+                }
+            }
+        }
     }
 }
 

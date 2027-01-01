@@ -57,3 +57,19 @@ That needs these [repository secrets](https://docs.github.com/actions/security-g
 | `SPARKLE_PRIVATE_KEY` | The contents of `.secrets/sparkle-private-key`, which signs updates |
 
 `.secrets/` isn't in Git. Back up the Sparkle key: without it, installed copies can't be updated.
+
+## License
+
+Copyright © 2026 Firmob contributors.
+
+You can use, modify and redistribute Firmob under the [GNU General Public License](LICENSE),
+version 3 or any later version (`GPL-3.0-or-later`). Firmob comes without warranty.
+This covers the Mac app, Rust engine and helper, plugins, build tools, tests, documentation
+and original artwork.
+
+Creative retains the rights to its product photo and firmware. See the
+[XF1 notices](plugins/creative-xf1/THIRD_PARTY.md) for details and the original XF1
+copyright notice. Sparkle and the Rust dependencies retain their own licenses.
+
+Choose **Firmob → Show Licenses** in the app to read the bundled notices. Each
+[release](https://github.com/quentez/firmob/releases) includes links to its source code.
